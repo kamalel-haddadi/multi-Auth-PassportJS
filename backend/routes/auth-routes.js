@@ -14,19 +14,19 @@ const {
 } = require("../utils/jwtUtils");
 
 // ----------------------
-// Render login page
+// Login page (JSON response for API clients)
 // ----------------------
 router.get("/login", (req, res) => {
   const error = req.query.error;
-  const message = error ? { type: "error", text: error } : null;
-  res.render("login", { message });
+  if (error) return res.status(400).json({ error });
+  res.json({ message: "Use POST /auth/login with {email,password}" });
 });
 
 // ----------------------
-// Form Register
+// Register info endpoint (JSON)
 // ----------------------
 router.get("/register", (req, res) => {
-  res.render("register");
+  res.json({ message: "Use POST /auth/register with {email,password,username?}" });
 });
 
 router.post("/register", async (req, res) => {
@@ -43,7 +43,7 @@ router.post("/register", async (req, res) => {
       id: user._id,
       email: user.email,
     });
-    res.status(201).json({ msg: "User registered", userId: user._id });
+    res.status(201).json({ message: "User registered", userId: user._id });
   } catch (err) {
     console.error("Registration error:", err.message);
     res.status(400).json({ error: err.message });
@@ -60,26 +60,25 @@ router.post("/login", async (req, res) => {
   try {
     const user = await User.login(email, password);
 
-    // Generate tokens
     const accessToken = generateAccessToken(user);
     const refreshToken = generateRefreshToken(user);
 
-    // Store hashed refresh token in database
     user.refreshToken = await hashToken(refreshToken);
     await user.save();
 
-    // Set httpOnly cookies
     res.cookie("accessToken", accessToken, accessTokenCookieOptions);
     res.cookie("refreshToken", refreshToken, refreshTokenCookieOptions);
 
     console.log("Login successful, cookies set");
 
-    // Redirect to profile page
-    res.redirect("/profile");
+    res.json({
+      success: true,
+      message: "Logged in",
+      user: { id: user._id, email: user.email, username: user.username },
+    });
   } catch (err) {
     console.error("Login error:", err.message);
-    // Redirect back to login with error message
-    res.redirect("/auth/login?error=" + encodeURIComponent(err.message));
+    res.status(400).json({ error: err.message });
   }
 });
 
@@ -224,8 +223,9 @@ router.get(
       res.cookie("accessToken", accessToken, accessTokenCookieOptions);
       res.cookie("refreshToken", refreshToken, refreshTokenCookieOptions);
 
-      // Redirect to profile
-      res.redirect("/profile");
+      // Redirect to frontend after OAuth
+      const frontendOrigin = process.env.FRONTEND_ORIGIN || "http://localhost:5173";
+      res.redirect(`${frontendOrigin}/auth/callback`);
     } catch (error) {
       console.error("Google OAuth error:", error);
       res.redirect("/auth/login?error=oauth_failed");
@@ -258,8 +258,9 @@ router.get(
       res.cookie("accessToken", accessToken, accessTokenCookieOptions);
       res.cookie("refreshToken", refreshToken, refreshTokenCookieOptions);
 
-      // Redirect to profile
-      res.redirect("/profile");
+      // Redirect to frontend after OAuth
+      const frontendOrigin = process.env.FRONTEND_ORIGIN || "http://localhost:5173";
+      res.redirect(`${frontendOrigin}/auth/callback`);
     } catch (error) {
       console.error("GitHub OAuth error:", error);
       res.redirect("/auth/login?error=oauth_failed");

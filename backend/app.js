@@ -22,7 +22,7 @@ app.use(cookieParser());
 app.use(passport.initialize());
 
 // View engine
-app.set("view engine", "ejs");
+// app.set("view engine", "ejs");
 
 // Routes
 app.use("/auth", authRoutes);
